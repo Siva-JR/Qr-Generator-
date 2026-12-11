@@ -60,7 +60,12 @@ export default async function handler(request, response) {
     });
     const fileId = uploaded.data.id;
     await drive.permissions.create({ fileId, requestBody: { type: "anyone", role: "reader", allowFileDiscovery: false } });
-    return response.status(201).json({ fileName: uploaded.data.name, fileId, fileUrl: `https://drive.google.com/uc?export=download&id=${fileId}` });
+    const driveUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+    const host = request.headers["x-forwarded-host"] || request.headers.host;
+    const proto = request.headers["x-forwarded-proto"] || "https";
+    // Branded share link (served by api/f.js via the /f/... rewrite); falls back to Drive if the host is unknown.
+    const fileUrl = host ? `${proto}://${host}/f/${fileId}/${encodeURIComponent(uploaded.data.name)}` : driveUrl;
+    return response.status(201).json({ fileName: uploaded.data.name, fileId, fileUrl, driveUrl });
   } catch (error) {
     console.error("Google Drive upload failed", error);
     const message = error.code === 413 ? "File is too large (maximum 4 MB)" : error.message?.includes("credentials") ? error.message : "Upload failed";
