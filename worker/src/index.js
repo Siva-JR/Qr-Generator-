@@ -4,14 +4,7 @@ const MAX_BYTES = 25 * 1024 * 1024; // KV value limit is 25 MiB
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const json = (obj, status = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", ...extra } });
-const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type,x-upload-key", "access-control-allow-methods": "POST,OPTIONS" };
-
-function safeEqual(a, b) {
-  const enc = new TextEncoder(), x = enc.encode(a), y = enc.encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
-  return diff === 0;
-}
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST,OPTIONS" };
 
 function newId() {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -38,10 +31,9 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
-    // POST /upload?name=<file name>   header X-Upload-Key, raw file body
+    // POST /upload?name=<file name>   raw file body
     if (url.pathname === "/upload" && request.method === "POST") {
-      if (!env.UPLOAD_KEY || !safeEqual(request.headers.get("x-upload-key") || "", env.UPLOAD_KEY))
-        return json({ message: "Unauthorized" }, 401, cors);
+      // Open to everyone: no access code.
       const name = (url.searchParams.get("name") || "file").slice(0, 200);
       const len = Number(request.headers.get("content-length") || 0);
       if (len > MAX_BYTES) return json({ message: "File too large (max 25 MB on the free plan)" }, 413, cors);

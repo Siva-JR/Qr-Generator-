@@ -12,9 +12,6 @@ function FileUpload() {
   const [fileUrl, setFileUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [accessCode, setAccessCode] = useState(() => {
-    try { return localStorage.getItem("tnqr-access-code") || ""; } catch { return ""; }
-  });
 
   const onDrop = (acceptedFiles) => {
     if (acceptedFiles.length > 0) {
@@ -34,10 +31,6 @@ function FileUpload() {
       return;
     }
 
-    if (!accessCode.trim()) {
-      toast.error("Please enter the access code");
-      return;
-    }
     if (selectedFile.size > MAX_BYTES) {
       toast.error("File is too large (maximum 25 MB)");
       return;
@@ -46,7 +39,6 @@ function FileUpload() {
     try {
       setLoading(true);
       setProgress(0);
-      try { localStorage.setItem("tnqr-access-code", accessCode.trim()); } catch { /* ignore */ }
 
       const response = await axios.post(
         `/upload?name=${encodeURIComponent(selectedFile.name)}`,
@@ -54,7 +46,6 @@ function FileUpload() {
         {
           headers: {
             "Content-Type": selectedFile.type || "application/octet-stream",
-            "X-Upload-Key": accessCode.trim(),
           },
           onUploadProgress: (e) => {
             if (e.total) setProgress(Math.round((e.loaded / e.total) * 100));
@@ -67,9 +58,7 @@ function FileUpload() {
     } catch (error) {
       console.error(error);
       toast.error(
-        error.response?.status === 401
-          ? "Wrong access code"
-          : error.response?.data?.message || "Upload failed"
+        error.response?.data?.message || "Upload failed"
       );
     } finally {
       setLoading(false);
@@ -108,15 +97,6 @@ function FileUpload() {
             </p>
           )}
         </div>
-
-        <input
-          type="password"
-          value={accessCode}
-          onChange={(e) => setAccessCode(e.target.value)}
-          placeholder="Access code"
-          autoComplete="off"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500"
-        />
 
         <button
           onClick={uploadFile}
