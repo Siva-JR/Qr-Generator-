@@ -2,13 +2,19 @@ import { useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { FiUploadCloud } from "react-icons/fi";
 import toast, { Toaster } from "react-hot-toast";
-import api from "../services/api";
+import axios from "axios";
 import QRDisplay from "./QRDisplay";
+
+const MAX_BYTES = 25 * 1024 * 1024; // free-plan limit per file
 
 function FileUpload() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileUrl, setFileUrl] = useState("");
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [accessCode, setAccessCode] = useState(() => {
+    try { return localStorage.getItem("tnqr-access-code") || ""; } catch { return ""; }
+  });
 
   const onDrop = (acceptedFiles) => {
     if (acceptedFiles.length > 0) {
@@ -28,21 +34,43 @@ function FileUpload() {
       return;
     }
 
-    const formData = new FormData();
-    formData.append("file", selectedFile);
+    if (!accessCode.trim()) {
+      toast.error("Please enter the access code");
+      return;
+    }
+    if (selectedFile.size > MAX_BYTES) {
+      toast.error("File is too large (maximum 25 MB)");
+      return;
+    }
 
     try {
       setLoading(true);
+      setProgress(0);
+      try { localStorage.setItem("tnqr-access-code", accessCode.trim()); } catch { /* ignore */ }
 
-      const response = await api.post("/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const response = await axios.post(
+        `/upload?name=${encodeURIComponent(selectedFile.name)}`,
+        selectedFile,
+        {
+          headers: {
+            "Content-Type": selectedFile.type || "application/octet-stream",
+            "X-Upload-Key": accessCode.trim(),
+          },
+          onUploadProgress: (e) => {
+            if (e.total) setProgress(Math.round((e.loaded / e.total) * 100));
+          },
+        }
+      );
 
       setFileUrl(response.data.fileUrl);
       toast.success("File uploaded successfully!");
     } catch (error) {
       console.error(error);
-      toast.error(error.response?.data?.message || "Upload failed");
+      toast.error(
+        error.response?.status === 401
+          ? "Wrong access code"
+          : error.response?.data?.message || "Upload failed"
+      );
     } finally {
       setLoading(false);
     }
@@ -81,12 +109,21 @@ function FileUpload() {
           )}
         </div>
 
+        <input
+          type="password"
+          value={accessCode}
+          onChange={(e) => setAccessCode(e.target.value)}
+          placeholder="Access code"
+          autoComplete="off"
+          className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500"
+        />
+
         <button
           onClick={uploadFile}
           disabled={loading}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold transition disabled:opacity-50"
         >
-          {loading ? "Uploading..." : "Upload File"}
+          {loading ? `Uploading... ${progress}%` : "Upload File"}
         </button>
 
         {fileUrl && <QRDisplay fileUrl={fileUrl} />}

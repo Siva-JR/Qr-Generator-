@@ -1,0 +1,15 @@
+{
+  "name": "tnqr-app",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../client/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/upload", "/f/*", "/d/*"]
+  },
+  "kv_namespaces": [
+    { "binding": "TNQR_FILES", "id": "2ed322d0d96e4ace9756c863cda26b17" }
+  ]
+}
